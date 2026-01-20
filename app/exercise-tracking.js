@@ -1,8 +1,8 @@
-// app/exercise-tracking.js
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Alert, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, SafeAreaView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useDispatch } from 'react-redux';
+import ExerciseMedia from '../src/components/ExerciseMedia';
 import { workoutPrograms } from '../src/data/exercises';
 import { incrementWorkouts } from '../src/redux/slices/progressSlice';
 import { endWorkout } from '../src/redux/slices/workoutSlice';
@@ -48,11 +48,11 @@ export default function ExerciseTrackingScreen() {
       setRestTimeLeft(currentExercise.restTime);
       setReps('');
     } else {
-      handleExerciseComplete();
+      handleNextExercise();
     }
   };
 
-  const handleExerciseComplete = () => {
+  const handleNextExercise = () => {
     if (currentExerciseIndex < totalExercises - 1) {
       setCurrentExerciseIndex(currentExerciseIndex + 1);
       setCurrentSet(1);
@@ -62,6 +62,33 @@ export default function ExerciseTrackingScreen() {
     } else {
       handleWorkoutComplete();
     }
+  };
+
+  const handlePreviousExercise = () => {
+    if (currentExerciseIndex > 0) {
+      setCurrentExerciseIndex(currentExerciseIndex - 1);
+      setCurrentSet(1);
+      setWeight('');
+      setReps('');
+      setIsResting(false);
+    } else {
+      Alert.alert('Već si na prvoj vježbi', 'Ne možeš se vratiti nazad.');
+    }
+  };
+
+  const handleSkipExercise = () => {
+    Alert.alert(
+      'Preskoči vježbu?',
+      `Da li želiš da preskočiš "${currentExercise.nameSr}"?`,
+      [
+        { text: 'Ne', style: 'cancel' },
+        { 
+          text: 'Da, preskoči', 
+          onPress: handleNextExercise,
+          style: 'destructive'
+        }
+      ]
+    );
   };
 
   const handleWorkoutComplete = () => {
@@ -80,24 +107,9 @@ export default function ExerciseTrackingScreen() {
     );
   };
 
-  const handleSkipExercise = () => {
-    Alert.alert(
-      'Preskoči vježbu?',
-      'Da li ste sigurni?',
-      [
-        { text: 'Ne', style: 'cancel' },
-        { 
-          text: 'Da', 
-          onPress: handleExerciseComplete,
-          style: 'destructive'
-        }
-      ]
-    );
-  };
-
   return (
     <SafeAreaView style={styles.safeArea}>
-      <View style={styles.container}>
+      <ScrollView style={styles.container}>
         {/* Progress Bar */}
         <View style={styles.progressContainer}>
           <View style={styles.progressBar}>
@@ -122,6 +134,13 @@ export default function ExerciseTrackingScreen() {
             </Text>
           </View>
         </View>
+
+        {/* Media - Video/Slika */}
+        {!isResting && (
+          <View style={styles.mediaContainer}>
+            <ExerciseMedia exercise={currentExercise} />
+          </View>
+        )}
 
         {/* Rest Timer */}
         {isResting ? (
@@ -179,36 +198,63 @@ export default function ExerciseTrackingScreen() {
             </TouchableOpacity>
           )}
 
-          <View style={styles.secondaryButtons}>
+          {/* Navigacioni dugmići - Prethodna/Sledeća */}
+          <View style={styles.navigationButtons}>
+            <TouchableOpacity 
+              style={[
+                styles.navButton, 
+                currentExerciseIndex === 0 && styles.navButtonDisabled
+              ]}
+              onPress={handlePreviousExercise}
+              disabled={currentExerciseIndex === 0}
+            >
+              <Text style={[
+                styles.navButtonText,
+                currentExerciseIndex === 0 && styles.navButtonTextDisabled
+              ]}>
+                ← Prethodna
+              </Text>
+            </TouchableOpacity>
+
             <TouchableOpacity 
               style={styles.skipButton}
               onPress={handleSkipExercise}
             >
-              <Text style={styles.skipButtonText}>Preskoči vježbu</Text>
+              <Text style={styles.skipButtonText}>⏭️ Preskoči</Text>
             </TouchableOpacity>
 
             <TouchableOpacity 
-              style={styles.endButton}
-              onPress={() => {
-                Alert.alert(
-                  'Završi trening?',
-                  'Da li ste sigurni?',
-                  [
-                    { text: 'Ne', style: 'cancel' },
-                    { 
-                      text: 'Da', 
-                      onPress: handleWorkoutComplete,
-                      style: 'destructive'
-                    }
-                  ]
-                );
-              }}
+              style={styles.navButton}
+              onPress={handleNextExercise}
             >
-              <Text style={styles.endButtonText}>Završi trening</Text>
+              <Text style={styles.navButtonText}>Sledeća →</Text>
             </TouchableOpacity>
           </View>
+
+          {/* Kraj treninga */}
+          <TouchableOpacity 
+            style={styles.endButton}
+            onPress={() => {
+              Alert.alert(
+                'Završi trening?',
+                'Da li ste sigurni da želite da završite trening?',
+                [
+                  { text: 'Ne', style: 'cancel' },
+                  { 
+                    text: 'Da, završi', 
+                    onPress: handleWorkoutComplete,
+                    style: 'destructive'
+                  }
+                ]
+              );
+            }}
+          >
+            <Text style={styles.endButtonText}>🏁 Završi Trening</Text>
+          </TouchableOpacity>
         </View>
-      </View>
+
+        <View style={styles.spacer} />
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -221,12 +267,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
-  },
-  header: {
-    padding: spacing.lg,
-    backgroundColor: colors.background,  // ← PROMENJENO SA colors.surface
-    borderBottomWidth: 2,
-    borderBottomColor: colors.primary,
   },
   progressContainer: {
     padding: spacing.lg,
@@ -272,8 +312,11 @@ const styles = StyleSheet.create({
     ...typography.h3,
     color: colors.primary,
   },
+  mediaContainer: {
+    paddingHorizontal: spacing.lg,
+  },
   restContainer: {
-    flex: 1,
+    minHeight: 300,
     justifyContent: 'center',
     alignItems: 'center',
     padding: spacing.xl,
@@ -331,32 +374,55 @@ const styles = StyleSheet.create({
     ...typography.h3,
     color: colors.textPrimary,
   },
-  secondaryButtons: {
+  navigationButtons: {
     flexDirection: 'row',
     gap: spacing.md,
+  },
+  navButton: {
+    flex: 1,
+    padding: spacing.md,
+    backgroundColor: colors.surface,
+    borderRadius: borderRadius.md,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: colors.secondary,
+  },
+  navButtonDisabled: {
+    backgroundColor: colors.surface2,
+    borderColor: colors.textMuted,
+  },
+  navButtonText: {
+    ...typography.bodyLarge,
+    color: colors.secondary,
+    fontWeight: 'bold',
+  },
+  navButtonTextDisabled: {
+    color: colors.textMuted,
   },
   skipButton: {
     flex: 1,
     padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.textMuted,
+    backgroundColor: colors.secondary,
     borderRadius: borderRadius.md,
     alignItems: 'center',
   },
   skipButtonText: {
-    ...typography.bodyRegular,
-    color: colors.textMuted,
+    ...typography.bodyLarge,
+    color: colors.textPrimary,
+    fontWeight: 'bold',
   },
   endButton: {
-    flex: 1,
-    padding: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.error,
-    borderRadius: borderRadius.md,
+    padding: spacing.lg,
+    backgroundColor: colors.error,
+    borderRadius: borderRadius.lg,
     alignItems: 'center',
   },
   endButtonText: {
-    ...typography.bodyRegular,
-    color: colors.error,
+    ...typography.bodyLarge,
+    color: colors.textPrimary,
+    fontWeight: 'bold',
+  },
+  spacer: {
+    height: spacing.xxl,
   },
 });
